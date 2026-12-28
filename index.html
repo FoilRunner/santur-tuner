@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Santur</title>
+<meta name="claude:search" content="A one-screen santur tuner for the iPhone. The whole screen turns blue when a string is low, orange when it is high and green when it is in tune, and a small grid of the eighteen courses fills in as they are tuned, staying on one string until the player moves on. Also called: santoor tuner, kook, pocket dastgah tuner.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Santur">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+:root{color-scheme:light}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{--bg:#fff;--ink:#111;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"Helvetica Neue",sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:background .15s,color .15s}
+body[data-state=low]{--bg:#1743c4;--ink:#fff}body[data-state=high]{--bg:#c93a0c;--ink:#fff}body[data-state=ok]{--bg:#0b7f42;--ink:#fff}body[data-state=ask]{--bg:#5a2a96;--ink:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) body:is([data-state=""],:not([data-state])){--bg:#000;--ink:#fff}}:root[data-theme=dark] body[data-state=""]{--bg:#000;--ink:#fff}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer}:focus-visible{outline:3px solid currentColor;outline-offset:2px;border-radius:8px}
+#app{height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+header{display:flex;justify-content:space-between;font-size:20px;font-weight:600}header button{padding:0 6px}#open::after{content:" ⌄";font-weight:400}#ref{font-weight:400}
+#mid{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .2s}.faint #mid{opacity:.62}
+#note{font-size:min(34vw,24dvh);line-height:1;font-weight:700;letter-spacing:-.03em;min-height:1em}#note sup{font-size:.26em;letter-spacing:0;font-weight:600;vertical-align:1.7em;margin-left:.15em}
+#course{font-size:22px;min-height:1.4em;margin:0}#act{font-size:min(11.5vw,46px);line-height:1.15;font-weight:700;margin:3dvh 0 0;min-height:1.15em}#sub{font-size:21px;margin:2px 0 0;min-height:1.4em}
+#gauge{position:relative;width:100%;max-width:420px;height:34px;margin-top:2.5dvh}#gauge::before{content:"";position:absolute;inset:15px 0;background:currentColor;opacity:.35;border-radius:2px}#gauge b{position:absolute;left:50%;top:0;bottom:0;width:28px;margin-left:-14px;border:3px solid currentColor;border-radius:10px}#mark{position:absolute;top:7px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:currentColor;transition:left .1s linear}
+#next{margin-top:2dvh;padding:0 22px;border:2px solid currentColor;border-radius:22px;font-size:18px;font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);gap:10px 6px;width:100%;max-width:520px;margin:0 auto}
+#grid button{position:relative;height:50px;border-radius:9px;font-size:15px;font-weight:600;color:#111;border:1px solid #0005}#grid .s{background:linear-gradient(#eef1f4,#b9c1c9)}#grid .z{background:linear-gradient(#ffd95a,#e9ae12)}
+#grid .done::after{content:"✓";position:absolute;left:0;right:0;bottom:1px;font-size:14px;line-height:1;font-weight:800}#grid .done span{position:relative;top:-6px}
+#grid .now{outline:4px solid var(--ink);outline-offset:1px;z-index:1}[data-state=ask] #grid button:not(.maybe){opacity:.4;outline:0}#grid .maybe{outline:4px solid #fff;outline-offset:1px}
+#start{position:fixed;inset:0;width:100%;background:#0b7f42;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px;text-align:center}.on #start{display:none}
+#start svg{width:min(64vw,300px,46dvh)}#hello{font-size:40px;font-weight:700;line-height:1.1}#start small{font-size:19px;max-width:20em}#alert{background:#fff;color:#8c1c00;border-radius:14px;padding:12px 16px;font-size:17px;max-width:24em}
+dialog{border:0;padding:20px 20px max(20px,env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:520px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;background:#fff;color:#111}dialog::backdrop{background:#0008}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:8px}#list button,.seg button,.hz button,#mine,#close{border-radius:12px;background:#eef0f1;min-height:50px;font-size:18px;font-weight:600;padding:4px 10px}dialog [aria-pressed=true]{background:#0b7f42!important;color:#fff}
+.seg,.hz{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}.hz{grid-template-columns:56px 1fr 56px;align-items:center;text-align:center;font-size:20px;font-weight:600}.hz button{font-size:26px}
+#mine{width:100%;margin-top:8px}#mine:disabled{opacity:.45}.end{display:flex;justify-content:space-between;gap:8px;margin-top:18px}#close{background:#111;color:#fff;padding:0 34px}#reset{padding:0 6px;font-size:17px}
+@media(orientation:landscape) and (max-height:500px){#app{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;column-gap:20px}header{grid-column:1/-1}#grid{align-self:center}#note{font-size:21dvh}#act{margin-top:0;font-size:30px}#gauge{margin-top:0}#next{margin-top:4px}#start{gap:6px}#start svg{width:30dvh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><button id="open" aria-haspopup="dialog"></button><button id="ref" aria-label="Reference pitch"></button></header>
+  <main id="mid">
+    <button id="note" aria-label="Play this note"></button>
+    <p id="course"></p>
+    <p id="act" aria-live="polite"></p>
+    <p id="sub"></p>
+    <div id="gauge" aria-hidden="true"><b></b><span id="mark"></span></div>
+    <button id="next"></button>
+  </main>
+  <div id="grid" role="group" aria-label="Courses. Silver on top, yellow below, nearest to you first."></div>
+</div>
+<button id="start">
+  <svg viewBox="0 0 300 150" aria-hidden="true"><path d="M85 12H215L292 138H8Z" fill="#fff"/><g stroke-width="3.5"><path d="M88 36H212M71 64H229M54 92H246M37 120H263" stroke="#0b7f42"/><path d="M80 50H220M62 78H238M45 106H255" stroke="#eab308"/></g><g fill="#0b7f42"><circle cx="122" cy="36" r="5"/><circle cx="116" cy="64" r="5"/><circle cx="110" cy="92" r="5"/><circle cx="104" cy="120" r="5"/><circle cx="182" cy="50" r="5"/><circle cx="196" cy="78" r="5"/><circle cx="210" cy="106" r="5"/></g></svg>
+  <span id="hello">Tap to tune</span>
+  <small>Then strike one string and let it ring. Blue is low, orange is high, green is in tune. It stays on that string until you choose another.</small>
+  <span id="alert" role="alert" hidden></span>
+</button>
+<dialog id="sheet" aria-label="Tuning">
+  <div id="list"></div>
+  <div class="seg"><button data-by="pins">With the pins</button><button data-by="bridges">With the bridges</button></div>
+  <div class="hz"><button id="down" aria-label="Lower">−</button><span>La = <span id="hz"></span> Hz</span><button id="up" aria-label="Higher">+</button></div>
+  <button id="mine">Take the pitch from my last string</button>
+  <div class="end"><button id="reset">Clear progress</button><button id="close">Done</button></div>
+</dialog>
+<script>
+// ---- santur ----
+const M_santur = (() => {
+// The instrument: courses, tunings and geometry. No DOM, no three.js.
+//
+// A 9-bridge santur has three playing zones of nine courses each:
+//   z1..z9  zard  (yellow, bass)  struck just left of the right-hand bridges
+//   s1..s9  sefid (white, middle) struck just right of the left-hand bridges
+//   p1..p9  posht (behind the left-hand bridges) an octave above sefid
+// Course 1 is the lowest and nearest the player.
+
+const ZONES = {
+  z: { name: 'Zard', long: 'yellow (bass)', base: [52, 53, 55, 57, 59, 60, 62, 64, 65] },
+  s: { name: 'Sefid', long: 'white (middle)', base: [64, 65, 67, 69, 71, 72, 74, 76, 77] },
+  p: { name: 'Posht', long: 'behind the bridge', base: [76, 77, 79, 81, 83, 84, 86, 88, 89] },
+};
+const LETTERS = ['E', 'F', 'G', 'A', 'B', 'C', 'D', 'E', 'F'];
+const SOLFEGE = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+const ALL_IDS = Object.keys(ZONES).flatMap((z) => LETTERS.map((_, i) => z + (i + 1)));
+
+// Offsets in cents from the natural note. Koron is approximated as -50; real
+// players place it by ear, which is why the app can learn a tuning by listening.
+const TUNINGS = {
+  mahur: { name: 'Mahur (C)', off: {} },
+  shur: { name: 'Shur (G)', off: { A: -50, B: -100, E: -100 } },
+  homayoun: { name: 'Homayoun (G) / Isfahan (C)', off: { A: -50, E: -100 } },
+  chahargah: { name: 'Chahargah (C)', off: { D: -50, A: -50 } },
+  segah: { name: 'Segah (A koron)', off: { A: -50, B: -100, D: -50, E: -100 } },
+  nava: { name: 'Nava (G)', off: { E: -50, B: -100 } },
+  rast: { name: 'Rast-Panjgah (F)', off: { B: -100 } },
+};
+
+// Majid Kiani's gamut in cents above C (natural, koron, flat), derived from Mirza
+// Hossein-Qoli's tar: Haft dastgah-e musiqi-ye Iran, 1992, as reproduced by Samimi
+// Mofakham (Ziva hudba 14, 2023) and Poorhaydari (AAWM 11.2, 2023, table 3).
+// It is a scale, not a santur chart: placing it on each dastgah's notes is our step.
+const KIANI = {
+  C: { 0: 0 }, D: { 0: 203.9, '-50': 143.5 }, E: { 0: 407.8, '-50': 354.5, '-100': 294.1 }, F: { 0: 498, 50: 558.5 },
+  G: { 0: 702, '-50': 641.5 }, A: { 0: 905.9, '-50': 845.5 }, B: { 0: 1109.8, '-50': 1056.5, '-100': 996.1 },
+};
+const EQUAL = { C: 0, D: 200, E: 400, F: 500, G: 700, A: 900, B: 1100 };
+const SYSTEMS = { kiani: 'Kiani', equal: 'equal' };
+
+/** Cents to add to the equal-tempered natural for a letter, with A natural fixed at 440 Hz. */
+function offset(tuning, letter, system = 'equal') {
+  return accOffset(letter, TUNINGS[tuning].off[letter] || 0, system);
+}
+/** The accidentals (50 sori, 0, -50 koron, -100 flat) the scale defines for a letter. */
+const accidentals = (letter) => Object.keys(KIANI[letter]).map(Number).sort((a, b) => b - a);
+const noteLabel = (letter, off) => SOLFEGE[letter] + ({ 50: ' sori', 0: '', '-50': ' koron', '-100': '♭' })[off];
+function accOffset(letter, off, system) {
+  return system === 'kiani' ? KIANI[letter][off] - EQUAL[letter] - (KIANI.A[0] - EQUAL.A) : off;
+}
+
+const parseId = (id) => ({ zone: id[0], n: +id.slice(1) });
+
+function noteName(id, tuning = 'mahur') {
+  const { n } = parseId(id), L = LETTERS[n - 1];
+  const off = TUNINGS[tuning].off[L] || 0;
+  return { solfege: SOLFEGE[L], letter: L, acc: off === -100 ? '♭' : off === -50 ? ' koron' : '' };
+}
+
+/**
+ * Frequencies for all 27 notes. `learned` holds what was captured from the real santur, in
+ * cents from the equal preset, and wins over either system: it is how the strings are now.
+ */
+function frequencies(tuning, { learned = {}, transpose = 0, system = 'equal' } = {}) {
+  const out = {};
+  for (const id of ALL_IDS) {
+    const { zone, n } = parseId(id);
+    const src = zone === 'p' ? 's' + n : id; // the back of a white string follows the front
+    const L = LETTERS[n - 1];
+    const cents = (learned[src] === undefined ? offset(tuning, L, system) : offset(tuning, L) + learned[src]) + transpose * 100;
+    out[id] = 440 * 2 ** ((ZONES[zone].base[n - 1] - 69 + cents / 100) / 12);
+  }
+  return out;
+}
+
+const cents = (f, ref) => 1200 * Math.log2(f / ref);
+
+// ---- geometry (metres). x: player's right, y: up, z: towards the player ----
+// Bridge-top positions of the four corner bridges for a typical instrument.
+const DEFAULT_POINTS = {
+  R1: [0.32, 0, 0.115], R9: [0.125, 0, -0.105],
+  L1: [-0.17, 0, 0.102], L9: [-0.065, 0, -0.118],
+};
+const CALIB_ORDER = ['R1', 'R9', 'L1', 'L9'];
+const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+function bridgePos(points, side, n) {
+  return lerp(points[side + 1], points[side + 9], (n - 1) / 8);
+}
+/** Where the mezrab should land for a note. */
+function strikePos(points, id) {
+  const { zone, n } = parseId(id);
+  const [x, y, z] = bridgePos(points, zone === 'z' ? 'R' : 'L', n);
+  // Shorter strings are struck a little closer to the bridge.
+  const d = 0.045 - (n - 1) * 0.0018;
+  return [x + (zone === 's' ? d : zone === 'z' ? -d : -d * 0.8), y, z];
+}
+
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = (a) => Math.sqrt(dot(a, a));
+const unit = (a) => { const l = len(a); return a.map((v) => v / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Turn four touched world points into a frame {origin,x,y,z} and points local to it. */
+function solveCalibration(w) {
+  const width = len(sub(w.R1, w.L1)), top = len(sub(w.R9, w.L9));
+  const right = len(sub(w.R1, w.R9)), left = len(sub(w.L1, w.L9));
+  if (width < 0.25 || width > 0.8) return { error: 'The two nearest bridges should be 25–80 cm apart.' };
+  if (top > width) return { error: 'The far bridges look wider apart than the near ones.' };
+  if (Math.min(right, left) < 0.12 || Math.max(right, left) > 0.5) return { error: 'Bridge 1 and bridge 9 should be 12–50 cm apart.' };
+  const x = unit(sub(w.R1, w.L1).map((v, i) => v + sub(w.R9, w.L9)[i]));
+  const toPlayer = sub(w.R1, w.R9).map((v, i) => v + sub(w.L1, w.L9)[i]);
+  let y = unit(cross(toPlayer, x));
+  if (y[1] < 0) return { error: 'Left and right look swapped. Start with the bridges on your right.' };
+  if (y[1] < 0.8) return { error: 'The points do not lie on a level surface.' };
+  const z = cross(x, y);
+  const origin = [0, 1, 2].map((i) => (w.R1[i] + w.R9[i] + w.L1[i] + w.L9[i]) / 4);
+  const points = {};
+  for (const k of CALIB_ORDER) { const d = sub(w[k], origin); points[k] = [dot(d, x), dot(d, y), dot(d, z)]; }
+  return { origin, x, y, z, points };
+}
+
+return { ZONES, LETTERS, ALL_IDS, TUNINGS, SYSTEMS, offset, accidentals, noteLabel, accOffset, parseId, noteName, frequencies, cents, DEFAULT_POINTS, CALIB_ORDER, bridgePos, strikePos, solveCalibration };
+})();
+// ---- detector ----
+const M_detector = (() => {
+// Hears which santur course was struck. Pure DSP, no DOM.
+//
+// Santur strings ring for seconds, so ordinary pitch trackers get confused by
+// everything still sounding. Instead: find the attack, subtract the spectrum
+// from just before it, and match what is *new* against the 27 known notes.
+
+class FFT {
+  constructor(n) {
+    this.n = n; this.re = new Float32Array(n); this.im = new Float32Array(n);
+    this.cos = new Float32Array(n / 2); this.sin = new Float32Array(n / 2);
+    for (let i = 0; i < n / 2; i++) { this.cos[i] = Math.cos(2 * Math.PI * i / n); this.sin[i] = Math.sin(2 * Math.PI * i / n); }
+    this.rev = new Uint32Array(n);
+    const bits = Math.log2(n);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); this.rev[i] = r; }
+  }
+  /** Hann-windowed magnitude of `len` samples fetched by get(i), zero padded to n. */
+  mag(get, len, out) {
+    const { n, re, im, rev, cos, sin } = this;
+    for (let i = 0; i < n; i++) re[rev[i]] = i < len ? get(i) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / len)) : 0;
+    im.fill(0);
+    for (let s = 2; s <= n; s <<= 1) {
+      const h = s >> 1, k = n / s;
+      for (let i = 0; i < n; i += s) for (let j = 0; j < h; j++) {
+        const c = cos[j * k], d = sin[j * k], a = i + j, b = a + h;
+        const tr = re[b] * c + im[b] * d, ti = im[b] * c - re[b] * d;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+      }
+    }
+    const g = 4 / len;
+    for (let i = 0; i < out.length; i++) out[i] = Math.hypot(re[i], im[i]) * g;
+    return out;
+  }
+}
+
+const RING = 65536, HOP = 256, SHORT = 1024, LONG = 4096, FINE = 16384;
+
+class Detector {
+  constructor(sampleRate) {
+    this.sr = sampleRate;
+    this.ring = new Float32Array(RING); this.count = 0;
+    this.fftS = new FFT(SHORT); this.fftL = new FFT(LONG); this.fftF = new FFT(FINE);
+    this.lo = Math.round(150 * SHORT / sampleRate); this.hi = Math.round(4500 * SHORT / sampleRate);
+    this.hist = [0, 1, 2].map(() => new Float32Array(this.hi + 2));
+    this.flux = []; this.lastOnset = -1e9; this.pending = [];
+    this.sensitivity = 1; this.level = 0; this.templates = [];
+    this.onNote = () => {};
+  }
+
+  setNotes(freqs) {
+    // Notes sharing a pitch (z8 and s1, for example) sound identical: one template, many ids.
+    const groups = [];
+    for (const [id, f] of Object.entries(freqs)) {
+      const g = groups.find((q) => Math.abs(1200 * Math.log2(q.f / f)) < 35);
+      if (g) g.ids.push(id); else groups.push({ f, ids: [id] });
+    }
+    const binHz = this.sr / LONG, top = Math.floor(5000 / binHz);
+    this.top = top;
+    this.templates = groups.map(({ f, ids }) => {
+      const t = new Float32Array(top);
+      for (let h = 1; h <= 8 && h * f < 5000; h++) {
+        const c = h * f / binHz, a = h ** -0.5;
+        for (let b = Math.max(0, Math.floor(c - 4)); b < Math.min(top, c + 5); b++) t[b] += a * Math.exp(-((b - c) ** 2) / 3);
+      }
+      const n = Math.hypot(...t);
+      return { ids, f, t: t.map((v) => v / n) };
+    });
+  }
+
+  at(i) { return this.ring[((i % RING) + RING) % RING]; }
+
+  /** Feed mono samples; `time` is the clock time of the first one. */
+  push(block, time) {
+    this.t0 = time - this.count / this.sr;
+    for (let i = 0; i < block.length; i++) {
+      this.ring[this.count % RING] = block[i]; this.count++;
+      if (this.count % HOP === 0 && this.count >= SHORT) this.hop();
+    }
+  }
+
+  hop() {
+    const start = this.count - SHORT;
+    const cur = this.hist.shift(), prev = this.hist[0];
+    this.fftS.mag((i) => this.at(start + i), SHORT, cur);
+    this.hist.push(cur);
+    let flux = 0, energy = 0;
+    for (let b = this.lo; b < this.hi; b++) {
+      energy += cur[b] * cur[b];
+      const p = Math.max(prev[b - 1], prev[b], prev[b + 1]);
+      flux += Math.max(0, Math.log1p(1000 * cur[b]) - Math.log1p(1000 * p));
+    }
+    flux /= this.hi - this.lo;
+    this.level = Math.max(Math.sqrt(energy), this.level * 0.97);
+    this.flux.push(flux); if (this.flux.length > 80) this.flux.shift();
+    const n = this.flux.length;
+    if (n > 8) {
+      const v = this.flux[n - 3];
+      const med = [...this.flux].sort((a, b) => a - b)[n >> 1];
+      const peak = v >= this.flux[n - 4] && v >= this.flux[n - 5] && v > this.flux[n - 2] && v >= this.flux[n - 1];
+      const at = this.count - 2 * HOP - HOP * 2; // new energy sits in the latest hops of the window
+      if (peak && v > (0.1 + med * 1.7) / this.sensitivity && at - this.lastOnset > 0.05 * this.sr && Math.sqrt(energy) > 0.0015 / this.sensitivity) {
+        this.lastOnset = at;
+        // Rapid playing: classify the previous stroke with what we have of it.
+        for (const p of this.pending) p.end = Math.min(p.end, at - 128);
+        this.pending.push({ at, end: at + 256 + LONG });
+      }
+    }
+    while (this.pending.length && this.count >= this.pending[0].end) this.classify(this.pending.shift());
+  }
+
+  classify({ at, end }) {
+    const s = at + 256, len = Math.max(1024, Math.min(LONG, end - s)), half = LONG / 2;
+    const post = this.fftL.mag((i) => this.at(s + i), len, new Float32Array(half));
+    const pre = this.fftL.mag((i) => this.at(at - 256 - len + i), len, new Float32Array(half));
+    const d = new Float32Array(this.top); let norm = 0;
+    for (let b = 0; b < this.top; b++) {
+      const v = Math.sqrt(Math.max(0, post[b] - 0.95 * pre[b])); d[b] = v; norm += v * v;
+    }
+    norm = Math.sqrt(norm) || 1;
+    // Striking a string that still rings can cancel some of its partials instead of adding
+    // to them. Where something was already sounding strongly, missing energy proves nothing.
+    let peak = 0; for (let b = 0; b < this.top; b++) peak = Math.max(peak, post[b]);
+    const hidden = (b) => pre[b] > 0.06 * peak && d[b] * d[b] < 0.6 * pre[b];
+    const scores = this.templates.map((t) => {
+      let c = 0, seen = 0;
+      for (let b = 0; b < this.top; b++) { c += d[b] * t.t[b]; if (!hidden(b)) seen += t.t[b] * t.t[b]; }
+      return { ids: t.ids, f: t.f, score: c / norm, again: seen > 0.1 ? Math.min(1, c / norm / Math.sqrt(seen)) : 0 };
+    }).sort((a, b) => b.score - a.score);
+    const best = scores[0]; if (!best) return;
+    this.onNote({
+      t: this.t0 + at / this.sr, ids: best.ids, score: best.score, clear: best.score > 0.45,
+      match: (id) => { const m = scores.find((q) => q.ids.includes(id)); return !!m && best.score > 0.35 && Math.max(m.score, m.again) >= best.score * 0.9; },
+    });
+  }
+
+  /** Accurate pitch near `target` from the last third of a second, or null. */
+  measure(target, range = 300) {
+    if (this.count < FINE) return null;
+    const m = this.fftF.mag((i) => this.at(this.count - FINE + i), FINE, new Float32Array(FINE / 2));
+    const binHz = this.sr / FINE, votes = [];
+    for (const h of [1, 2]) {
+      const a = Math.floor(target * h * 2 ** (-range / 1200) / binHz), b = Math.ceil(target * h * 2 ** (range / 1200) / binHz);
+      let k = a, sum = 0;
+      for (let i = a; i <= b; i++) { sum += m[i]; if (m[i] > m[k]) k = i; }
+      if (k <= a || k >= b || m[k] < 0.0008 || m[k] < 4 * sum / (b - a + 1)) continue;
+      const [l, c, r] = [m[k - 1], m[k], m[k + 1]].map((v) => Math.log(v + 1e-12));
+      votes.push({ f: (k + 0.5 * (l - r) / (l - 2 * c + r)) * binHz / h, w: m[k] });
+    }
+    if (!votes.length) return null;
+    return votes.sort((a, b) => b.w - a.w)[0].f;
+  }
+}
+
+/** A santur-like struck string, used for the demo sound and for tests. */
+function synthNote(f, sr, dur = 2.5) {
+  const out = new Float32Array(Math.floor(sr * dur));
+  const decay = 1.1 * (330 / f) ** 0.5;
+  // four strings per course, never perfectly in unison
+  for (const det of [-1.3, 0.6]) for (let h = 1; h <= 9 && h * f < sr * 0.42; h++) {
+    const w = 2 * Math.PI * h * f * 2 ** (det / 1200) * Math.sqrt(1 + 0.00006 * h * h) / sr;
+    const a = 0.16 * h ** -0.9 * (0.55 + 0.45 * Math.abs(Math.sin(h * 1.1))), k = (0.8 + 0.35 * h) / (decay * sr);
+    // A decaying sine as a two-term recurrence: far cheaper than sin() and exp() per sample.
+    const r = Math.exp(-k), c = 2 * r * Math.cos(w), d = r * r;
+    let y1 = a * Math.sin(h - w) / r, y2 = a * Math.sin(h - 2 * w) / d;
+    for (let i = 0; i < out.length; i++) { const y = c * y1 - d * y2; out[i] += y; y2 = y1; y1 = y; }
+  }
+  let seed = 7;
+  for (let i = 0; i < sr * 0.02 && i < out.length; i++) { seed = (seed * 16807) % 2147483647; out[i] += (seed / 1073741824 - 1) * 0.12 * Math.exp(-i / (sr * 0.003)); }
+  const atk = sr * 0.0008, rel = sr * 0.1;
+  for (let i = 0; i < out.length; i++) out[i] *= Math.min(1, i / atk, (out.length - i) / rel);
+  return out;
+}
+
+return { FFT, Detector, synthNote };
+})();
+// ---- tuning-plan ----
+const M_tuning_plan = (() => {
+// What to do to a santur to bring it to a dastgah: pins, bridges, and in which order. No DOM.
+//
+// A white course runs over its bridge and sounds on both sides at (nearly) the same
+// tension, so pitch goes with 1/length: the bridge's place sets the interval between
+// front and back, the pins move both together. An octave needs front:back = 2:1.
+// A yellow course is only played left of its bridge, so sliding that bridge retunes it.
+const { TUNINGS, LETTERS, ZONES, accOffset } = M_santur;
+
+const LENGTHS = { white1: 850, white9: 350, yellow1: 700, yellow9: 280 }; // mm, typical
+const COURSES = [...'123456789'].flatMap((n) => ['s' + n, 'z' + n]);
+const lengthOf = (id, L = LENGTHS) => { const [a, b] = id[0] === 'z' ? [L.yellow1, L.yellow9] : [L.white1, L.white9]; return a + (b - a) * (id[1] - 1) / 8; };
+
+/** Accidental of a course, honouring the player's own choice for it. */
+const accOf = (id, tuning, own = {}) => { const q = own[tuning]?.[id.replace('p', 's')]; return q ?? (TUNINGS[tuning].off[LETTERS[id[1] - 1]] || 0); };
+
+/** Target pitch in Hz for s, z or p (behind the bridge). */
+function target(id, { tuning, system = 'kiani', own = {}, a4 = 440, shift = 0 }) {
+  const n = id[1] - 1, c = accOffset(LETTERS[n], accOf(id, tuning, own), system);
+  return a4 * 2 ** ((ZONES[id[0]].base[n] - 69 + shift + c / 100) / 12);
+}
+
+/**
+ * White bridge from two readings (Hz) of the same string.
+ * mm > 0 means slide to the player's right. `front` is how the front pitch will move, in cents.
+ */
+function octaveFix(frontHz, backHz, length) {
+  const r = backHz / frontHz, error = 1200 * Math.log2(r) - 1200;
+  const mm = length / 3 - length / (1 + r);
+  return { error, mm, front: 1200 * Math.log2((r / (1 + r)) / (2 / 3)), sane: Math.abs(error) < 150 };
+}
+
+/** Yellow bridge: slide (mm, right positive) that raises the pitch by `cents`. */
+const yellowSlide = (cents, length) => length * (2 ** (-cents / 1200) - 1);
+
+/** Which courses differ between two dastgahs, and how far each has to go. */
+function changes(from, to, opt, L = LENGTHS) {
+  return COURSES.map((id) => {
+    const cents = 1200 * Math.log2(target(id, { ...opt, tuning: to }) / target(id, { ...opt, tuning: from }));
+    const mm = id[0] === 'z' ? yellowSlide(cents, lengthOf(id, L)) : null;
+    return { id, cents, mm, slide: mm !== null && Math.abs(cents) <= 65 };
+  }).filter((c) => Math.abs(c.cents) > 1);
+}
+
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+
+/**
+ * Leave the pins alone and retune by sliding the bridge. Pitches are cents relative to the
+ * tuning in which this bridge stands at home (white: front exactly twice the back).
+ * mm > 0 is the player's right. `back` is how the note behind a white bridge moves.
+ */
+function slideTo(id, now, goal, L = LENGTHS) {
+  const full = lengthOf(id, L), home = id[0] === 'z' ? full : full * 2 / 3, at = (c) => home * 2 ** (-c / 1200);
+  if (id[0] === 'z') return { mm: at(goal) - at(now), back: null };
+  return { mm: at(now) - at(goal), back: 1200 * Math.log2((full - at(now)) / (full - at(goal))) };
+}
+
+return { LENGTHS, COURSES, lengthOf, accOf, target, octaveFix, yellowSlide, changes, median, slideTo };
+})();
+// ---- pitch ----
+const M_pitch = (() => {
+// Continuous pitch reading for tuning. Looks at the last third of a second, many times a
+// second. Everything is judged against the background, so quiet microphones work too.
+const { FFT } = M_detector;
+
+const N = 16384;
+const c1200 = (a, b) => 1200 * Math.log2(a / b);
+
+class Ear {
+  constructor(sampleRate) { this.sr = sampleRate; this.fft = new FFT(N); this.mag = new Float32Array(N / 2); this.reset(); }
+  reset() { this.track = []; this.miss = 0; this.odd = 0; }
+
+  mid() { const s = [...this.track].sort((a, b) => a - b); return s[s.length >> 1]; }
+
+  /** Clear tones in the newest N samples: [{f, a}], strongest first. */
+  peaks(buf) {
+    const off = buf.length - N, m = this.fft.mag((i) => buf[off + i], N, this.mag), hz = this.sr / N;
+    const lo = Math.floor(120 / hz), hi = Math.min(m.length - 2, Math.ceil(6500 / hz)), out = [], BLOCK = 128, floor = [];
+    for (let b = 0; b * BLOCK < hi + BLOCK; b++) { const s = m.slice(b * BLOCK, (b + 1) * BLOCK).sort(); floor.push(s[s.length >> 1] || 0); }
+    let top = 0; for (let i = lo; i < hi; i++) top = Math.max(top, m[i]);
+    if (top < 4e-6) return out;
+    for (let i = lo; i < hi; i++) {
+      if (m[i] < top * 0.012 || m[i] <= m[i - 1] || m[i] < m[i + 1] || m[i] < 7 * floor[Math.floor(i / BLOCK)]) continue;
+      const [l, c, r] = [m[i - 1], m[i], m[i + 1]].map((v) => Math.log(v + 1e-12));
+      out.push({ f: (i + 0.5 * (l - r) / (l - 2 * c + r)) * hz, a: m[i] });
+    }
+    return out.sort((x, y) => y.a - x.a).slice(0, 40);
+  }
+
+  /** The note being played: a tone whose overtones are there as well. */
+  fundamental(peaks) {
+    const near = (f, tol) => { let b = 0; for (const p of peaks) if (Math.abs(c1200(p.f, f)) < tol) b = Math.max(b, p.a); return b; };
+    let best = null;
+    for (const p of peaks) {
+      if (p.f < 125 || p.f > 1700) continue;
+      let s = 0; for (let h = 1; h <= 6; h++) s += Math.sqrt(near(p.f * h, 14 + 2 * h) / h);
+      if (!best || s > best.s) best = { f: p.f, a: p.a, s };
+    }
+    // A low string's own tone can be weak (small microphones), so it looks like the string an octave
+    // up. Its third and fifth overtones give it away: the higher string does not have them.
+    if (best && best.f > 250) {
+      const g = best.f / 2, third = near(g * 3, 14), fifth = near(g * 5, 18), own = near(g, 14);
+      if (third > 0.1 * best.a && (fifth > 0.05 * best.a || own > 0.1 * best.a)) best = { f: own > 0.1 * best.a ? peaks.find((p) => Math.abs(c1200(p.f, g)) < 14).f : g, a: Math.max(own, best.a), s: best.s };
+    }
+    return best;
+  }
+
+  /**
+   * One look. With `goal` (Hz) it reads that string even when it is far off, and reports in
+   * `other` when what sounds is clearly something else. Returns {f, steady, other} or null.
+   */
+  read(buf, goal = null, range = 260) {
+    const peaks = this.peaks(buf), top = this.fundamental(peaks); let f = null, other = null;
+    if (top) {
+      if (!goal) f = top.f;
+      else {
+        const overtone = (q) => [2, 3, 4].some((h) => Math.abs(c1200(q.f, top.f * h)) < 20);
+        const p = peaks.find((q) => Math.abs(c1200(q.f, goal)) < range && !overtone(q));   // strongest in range
+        const mine = peaks.find((q) => Math.abs(c1200(q.f, goal)) < range);
+        const odd = (h) => peaks.find((q) => Math.abs(c1200(q.f, top.f * h)) < 16)?.a || 0;
+        if (Math.abs(c1200(top.f, goal)) < range) f = top.f;
+        // Only a faint octave below: that is the other string still ringing, not a new strike.
+        else if (mine && Math.abs(c1200(mine.f, top.f * 2)) < 20 && Math.max(odd(1), odd(3), odd(5)) < 0.22 * mine.a) f = mine.f;
+        else if (p && p.a > 0.5 * top.a) f = p.f;
+        else {
+          const half = top.f / 2, has = (h) => peaks.some((q) => q.a > 0.06 * top.a && Math.abs(c1200(q.f, half * h)) < 14);
+          if (Math.abs(c1200(half, goal)) < range && (has(3) || has(5))) f = half;            // its own octave, heard louder
+          else other = top.f;
+        }
+      }
+    }
+    // One look may mistake an octave. Believe a change of string only when it lasts.
+    const was = this.track.at(-1), jump = other || (f && was && Math.abs(Math.abs(c1200(f, was)) - 1200) < 40);
+    this.odd = jump ? this.odd + 1 : 0;
+    if (jump && this.odd < 5) return was ? { f: this.mid(), steady: false, other: null } : null;
+    if (f === null) { if (++this.miss > 3) this.track = []; return other ? { f: null, steady: false, other } : null; }
+    this.miss = 0;
+    const last = this.track.at(-1);
+    if (last && Math.abs(c1200(f, last)) > 60) this.track = [];                 // another string
+    this.track.push(f); if (this.track.length > 5) this.track.shift();
+    const s = [...this.track].sort((a, b) => a - b);
+    return { f: this.mid(), steady: s.length >= 3 && c1200(s.at(-1), s[0]) < 12, other: null };
+  }
+}
+
+/** Which course a pitch belongs to, given targets {id: Hz}. */
+function nearest(f, targets) {
+  let best = null;
+  for (const [id, t] of Object.entries(targets)) { const c = c1200(f, t); if (!best || Math.abs(c) < Math.abs(best.cents)) best = { id, cents: c }; }
+  return best;
+}
+
+return { N, Ear, nearest };
+})();
+// ---- phone ----
+const M_phone = (() => {
+const { synthNote } = M_detector;
+const { TUNINGS, LETTERS, noteLabel } = M_santur;
+const { target, accOf, slideTo } = M_tuning_plan;
+const { Ear } = M_pitch;
+
+const $ = (id) => document.getElementById(id), KEY = 'santur-phone-1', OK = 5, c1200 = (a, b) => 1200 * Math.log2(a / b);
+const S = { tuning: 'shur', base: 'shur', by: 'pins', a4: 440, got: {} };        // got[id] = {hz}: heard in tune, and at which pitch
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* first visit */ }
+if (!TUNINGS[S.tuning]) S.tuning = 'shur';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage off */ } };
+
+const IDS = [...'sz'].flatMap((z) => [...'123456789'].map((n) => z + n));
+const pitch = (id, t = S.tuning) => target(id, { tuning: t, a4: S.a4 });
+const name = (id) => noteLabel(LETTERS[id[1] - 1], accOf(id, S.tuning));
+const course = (id) => `${id[0] === 's' ? 'Silver' : 'Yellow'} ${id[1]}`;
+const count = (id) => (S.got[id] && Math.abs(c1200(S.got[id].hz, pitch(id))) < 8 ? 1 : 0);   // a new dastgah empties only what it changes
+
+let ctx, stream, node, ear, buf, timer = null, deaf = 0, levels = [], wake = null;
+const A = { lock: null, id: null, cents: null, maybe: [], fresh: false, last: 0, seen: 0, held: 0, mute: 0, hint: null, check: false, past: [], live: false, stuck: false, zone: 's' };
+
+// ---------- microphone ----------
+async function start() {
+  $('alert').hidden = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotAllowedError' });
+    if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch { /* older iOS */ }
+    // Voice processing would remove a ringing string. The context comes after the stream: iOS may change the sample rate.
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    stop(); stream = s; ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume();
+    node = ctx.createAnalyser(); node.fftSize = 32768; node.smoothingTimeConstant = 0; ctx.createMediaStreamSource(stream).connect(node);
+    buf = new Float32Array(32768); ear = new Ear(ctx.sampleRate); levels = []; A.last = A.seen = A.mute = deaf = 0; clear();   // a new context starts its clock at zero
+    stream.getAudioTracks()[0].onended = pause; timer = setInterval(look, 60); awake(); document.body.classList.add('on'); draw();
+  } catch (e) {
+    $('alert').hidden = false; $('alert').textContent = e.name === 'NotAllowedError' ? 'No microphone. If the page just reloaded, tap again. Otherwise allow the microphone for this page in Safari.' : `The microphone did not start (${e.name}). Tap to try again.`;
+  }
+}
+function stop() { clearInterval(timer); timer = null; stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); stream = null; ctx?.close().catch(() => {}); ctx = null; }
+/** iOS takes the microphone away in the background; come back with one tap. */
+function pause() { if (!timer) return; stop(); document.body.classList.remove('on'); $('hello').textContent = 'Tap to continue'; clear(); draw(); }
+async function awake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* not allowed here */ } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+// ---------- listening ----------
+function clear() { Object.assign(A, { cents: null, live: false, held: 0, maybe: [], past: [], stuck: false, fresh: false, hint: null, check: false }); ear?.reset(); }
+/** Nearest course, and any other that is almost as near: then the player has to say. */
+function which(f) {
+  const d = IDS.map((id) => ({ id, c: c1200(f, pitch(id)) })).sort((a, b) => Math.abs(a.c) - Math.abs(b.c) || (a.id[0] === A.zone ? -1 : 1));
+  const near = d.filter((q) => Math.abs(q.c - d[0].c) < 3), best = near.find((q) => q.id === A.id) || near.find((q) => q.id[0] === A.zone) || near[0];
+  const rival = d.find((q) => Math.abs(q.c - best.c) >= 3), off = Math.abs(best.c);
+  return { ...best, maybe: off > 120 ? [best.id] : off > 30 && Math.abs(rival.c) - off < 40 ? [...near, ...d.filter((q) => Math.abs(q.c - rival.c) < 3)].map((q) => q.id) : [] };
+}
+function look() {
+  if (ctx.state !== 'running') { if (ctx.state !== 'closed') ctx.resume(); return; }
+  node.getFloatTimeDomainData(buf); const t = ctx.currentTime;
+  let e = 0; for (let i = buf.length - 2880; i < buf.length; i++) e += buf[i] * buf[i]; const rms = Math.sqrt(e / 2880);
+  if (t < deaf) { ear.reset(); levels = []; return; }
+  if (levels.length >= 4 && rms > 1.45 * Math.min(...levels) && rms > 2e-5 && t - A.last > 0.35) { A.last = t; A.fresh = A.check = true; A.held = 0; if (A.cents !== null) { A.past.push(A.cents); if (A.past.length > 3) A.past.shift(); } }
+  levels.push(rms); if (levels.length > 4) levels.shift();
+  if (!A.fresh && t < A.mute) return;                     // the previous string is still ringing
+  const r = ear.read(buf, A.lock ? pitch(A.lock) : null, 330);
+  if (r?.other && A.fresh && t - A.last > 0.35) { const h = other(r.other, true); if (h && h.ids.join() !== A.hint?.ids.join()) { A.hint = h; A.cents = null; A.check = false; draw(); } return; }
+  if (!r?.f) { if (A.live && t - A.seen > 0.5) { A.live = false; draw(); } return; }
+  if (!r.steady || t - A.last < 0.2) return;
+  A.seen = t;
+  let id = A.lock, c; if (id) { c = c1200(r.f, pitch(id)); A.maybe = []; } else { const w = which(r.f); id = w.id; c = w.c; A.maybe = w.maybe; }
+  if (id !== A.id) { A.past = []; A.held = 0; A.stuck = false; }
+  // First look after each strike: a sudden jump onto another course's pitch is probably that course.
+  if (A.check) { A.hint = A.lock && Math.abs(c) > 60 && (A.cents === null || Math.abs(c - A.cents) > 60) ? other(r.f, false) : null; A.check = false; } else if (A.hint?.far) A.hint = null;
+  A.same = id === A.id ? (A.same || 0) + 1 : 0;
+  A.id = id; A.zone = id[0]; A.cents = c; A.live = true;
+  if (!A.lock && A.fresh && !A.maybe.length && A.same >= 4) A.lock = id;      // stay here until the player moves on
+  A.stuck = Math.abs(c) > 9 && A.past.length === 3 && A.past.every((q) => Math.abs(q - c) < 3);
+  A.held = A.fresh && Math.abs(c) <= OK && !A.maybe.length ? A.held + 1 : 0;
+  if (A.held >= 7 && !count(id)) { S.got[id] = { hz: pitch(id) }; save(); } draw();
+}
+/** Move to a course (or to null: recognise the next strike). Only the player's taps come here. */
+function choose(id) { A.lock = id; A.id = id; if (id) A.zone = id[0]; clear(); A.mute = (ctx?.currentTime || 0) + 2; draw(); }
+const after = (id) => IDS[(IDS.indexOf(id) + 1) % IDS.length];
+/** What else a pitch could be, when it does not look like the course being tuned. */
+function other(f, far) { const d = IDS.map((id) => ({ id, c: Math.abs(c1200(f, pitch(id))) })).sort((a, b) => a.c - b.c), ids = d.filter((q) => q.c < d[0].c + 3).map((q) => q.id); return !ids.includes(A.lock) && d[0].c < (far ? 60 : 35) ? { ids, far } : null; }
+function play() { if (!ctx || !A.id) return; const d = synthNote(pitch(A.id), ctx.sampleRate, 1.8), b = ctx.createBuffer(1, d.length, ctx.sampleRate), s = ctx.createBufferSource(); b.copyToChannel(d, 0); s.buffer = b; s.connect(ctx.destination); s.start(); deaf = ctx.currentTime + 1.9; }
+
+// ---------- screen ----------
+// Write only what changed: the screen is updated 16 times a second.
+const put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, html = (e, t) => { if (e.was !== t) e.innerHTML = e.was = t; }, attr = (e, k, v) => { if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); };
+const cells = {};
+for (const id of IDS) { const b = document.createElement('button'); b.className = id[0]; b.innerHTML = '<span></span>'; b.onclick = () => choose(A.lock === id ? null : id); $('grid').append(b); cells[id] = b; }
+function draw() {
+  const c = A.cents, on = timer && c !== null, ask = on && A.maybe.length, hint = timer && A.hint, state = hint ? 'ask' : !on ? '' : ask ? 'ask' : Math.abs(c) <= OK ? 'ok' : c < 0 ? 'low' : 'high';
+  document.body.dataset.state = state; document.body.classList.toggle('faint', on && !A.live);
+  const id = A.lock || A.id, full = id ? name(id) : '';
+  html($('note'), id && !ask ? `${full.replace('♭', '').replace(' koron', '').replace(' sori', '')}<sup>${full.includes('♭') ? '♭' : full.includes('koron') ? 'koron' : ''}</sup>` : '');
+  put($('course'), !timer ? '' : ask ? '' : id ? course(id) : '');
+  let act = '', sub = '';
+  if (timer) {
+    if (ask) { act = 'Which one?'; sub = 'Tap the course you are tuning.'; }
+    else if (hint) { act = `Is this ${course(hint.ids[0])}?`; sub = hint.ids[1] ? `Or ${course(hint.ids[1])}. Tap its box.` : 'Tap its box, or strike again.'; }
+    else if (!on) { act = A.lock ? 'Strike it' : 'Strike a string'; }
+    else if (state === 'ok') { act = 'In tune'; }
+    else {
+      const less = Math.abs(c) < 12 ? 'a little' : '', right = (c < 0) === (id[0] === 's');
+      if (S.by === 'pins') act = c < 0 ? '↑ Tighten' : '↓ Loosen';
+      else { act = right ? 'Bridge →' : '← Bridge'; const h = pitch(id, S.base), v = Math.abs(slideTo(id, c1200(pitch(id) * 2 ** (c / 1200), h), c1200(pitch(id), h)).mm); sub = v < 1 ? 'less than 1 mm' : `about ${Math.round(v)} mm`; }
+      if (S.by === 'pins') sub = `${less ? less + ', ' : ''}${Math.abs(c).toFixed(0)} cents`;
+      if (A.stuck) sub = S.by === 'pins' ? 'Not changing: wrong pin?' : 'Not changing: do not force it';
+    }
+  }
+  put($('act'), act); put($('sub'), sub);
+  $('mark').style.left = `${50 + Math.max(-48, Math.min(48, (c || 0) * 0.8))}%`; $('gauge').style.visibility = on && !ask && !hint ? '' : 'hidden'; $('next').style.visibility = timer && A.lock ? '' : 'hidden'; if (A.lock) { const n = after(A.lock); put($('next'), `Next: ${course(n)}`); }
+  put($('open'), TUNINGS[S.tuning].name.split(' (')[0]); put($('ref'), `La ${S.a4}`);
+  for (const q of IDS) { const b = cells[q], n = count(q); b.classList.toggle('now', q === (ask ? null : id) && !!timer); b.classList.toggle('lock', q === A.lock); b.classList.toggle('maybe', A.maybe.includes(q) || !!(hint && hint.ids.includes(q))); b.classList.toggle('done', n === 1); put(b.lastChild, name(q).replace(' koron', 'ᵏ')); attr(b, 'aria-label', `${course(q)}, ${name(q)}, ${n ? 'heard in tune' : 'not tuned yet'}`); attr(b, 'aria-pressed', q === A.lock); }
+}
+function sheet() {
+  $('list').replaceChildren(...Object.entries(TUNINGS).map(([k, v]) => { const b = document.createElement('button'), n = v.name.split(' (')[0], rest = v.name.includes('Isfahan') ? 'and Isfahan' : ''; b.textContent = rest ? `${n} ${rest}` : n; b.setAttribute('aria-pressed', k === S.tuning); b.onclick = () => { S.tuning = k; if (S.by === 'pins') S.base = k; A.lock = null; A.id = null; clear(); save(); $('sheet').close(); draw(); }; return b; }));
+  for (const b of document.querySelectorAll('[data-by]')) b.setAttribute('aria-pressed', b.dataset.by === S.by);
+  $('hz').textContent = S.a4; $('mine').disabled = A.cents === null || !A.id || !!A.maybe.length || Math.abs(A.cents) < 1;
+}
+const retune = (v) => { S.a4 = Math.max(392, Math.min(466, Math.round(v * 10) / 10)); if (A.cents !== null) A.cents = null; save(); sheet(); draw(); };
+$('start').onclick = start; $('note').onclick = play; $('next').onclick = () => { if (A.lock) choose(after(A.lock)); }; $('open').onclick = $('ref').onclick = () => { sheet(); $('sheet').showModal(); };
+$('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').close(); }; $('close').onclick = () => $('sheet').close();
+for (const b of document.querySelectorAll('[data-by]')) b.onclick = () => { S.by = b.dataset.by; if (S.by === 'pins') S.base = S.tuning; save(); sheet(); draw(); };
+$('down').onclick = () => retune(S.a4 - 1); $('up').onclick = () => retune(S.a4 + 1); $('mine').onclick = () => retune(S.a4 * 2 ** (A.cents / 1200));
+let sure = false; $('reset').onclick = () => { if (!sure) { sure = true; $('reset').textContent = 'Tap again to clear'; setTimeout(() => { sure = false; $('reset').textContent = 'Clear progress'; }, 3000); return; } S.got = {}; save(); draw(); $('sheet').close(); };
+draw();
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /\/iphone\//.test(location.pathname)) navigator.serviceWorker.register('../sw.js').catch(() => {});
+window.phone = { A, S, pitch, count };
+
+return {  };
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
